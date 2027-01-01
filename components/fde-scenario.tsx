@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { stages } from "@/lib/fde-case"
 import type { SceneHandle } from "./fde-scene"
 
@@ -19,11 +19,30 @@ function StaticScene({step,approved}:{step:number;approved:boolean}){
   </svg>
 }
 
+const motionQuery = "(prefers-reduced-motion: reduce)"
+function subscribeMotionPreference(notify: () => void) {
+  const media = window.matchMedia(motionQuery)
+  media.addEventListener("change", notify)
+  return () => media.removeEventListener("change", notify)
+}
+function reduceMotion() { return window.matchMedia(motionQuery).matches }
+// The server and no-JavaScript visitors receive the complete, stable still view.
+function serverReduceMotion() { return true }
+
 export default function FdeScenario() {
   const [step,setStep] = useState(0)
   const [approved,setApproved] = useState(false)
-  const [requested,setRequested] = useState(false)
-  const [sceneState,setSceneState] = useState<"idle"|"loading"|"ready"|"unavailable">("idle")
+  const reduced = useSyncExternalStore(subscribeMotionPreference, reduceMotion, serverReduceMotion)
+  const [viewMode,setViewMode] = useState<"auto"|"3d"|"still">("auto")
+  const requested = viewMode === "3d" || (viewMode === "auto" && !reduced)
+  const [previousRequested,setPreviousRequested] = useState(requested)
+  const [sceneStatus,setSceneStatus] = useState<"loading"|"ready"|"unavailable">("loading")
+  // Reset the result when the desired view changes, before committing a stale canvas.
+  if (requested !== previousRequested) {
+    setPreviousRequested(requested)
+    setSceneStatus("loading")
+  }
+  const sceneState = requested ? sceneStatus : "idle"
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<SceneHandle|null>(null)
   const actual = useRef({step,approved})
@@ -35,9 +54,9 @@ export default function FdeScenario() {
     import("./fde-scene").then(({mountScene})=>{
       if(cancelled) return
       scene.current=mountScene(mount,actual.current.step,actual.current.approved)
-      setSceneState("ready")
+      setSceneStatus("ready")
     }).catch(()=>{
-      if(!cancelled) setSceneState("unavailable")
+      if(!cancelled) setSceneStatus("unavailable")
     })
     return ()=>{ cancelled=true;scene.current?.dispose();scene.current=null }
   },[requested])
@@ -58,7 +77,7 @@ export default function FdeScenario() {
           {sceneState!=="ready"&&<StaticScene step={step} approved={approved}/>}
           <div className="fde-stage-label"><span>WAREHOUSE / ILLUSTRATIVE SCENE</span><span>{String(step+1).padStart(2,"0")} / 05</span></div>
         </div>
-        <figcaption className="fde-caption"><p>{proposal&&approved?"The purchase request is approved in the simulation. Order B still has no allocation.":current.visual}</p>{sceneState==="ready"?<button className="fde-text-button" type="button" onClick={()=>{setRequested(false);setSceneState("idle")}}>Use still view</button>:<button type="button" className="fde-text-button" onClick={()=>{setRequested(true);setSceneState("loading")}} disabled={sceneState==="loading"||sceneState==="unavailable"}>{sceneState==="loading"?"Loading 3D…":sceneState==="unavailable"?"3D unavailable — use still view":"Load interactive 3D"}</button>}</figcaption>
+        <figcaption className="fde-caption"><p>{proposal&&approved?"The purchase request is approved in the simulation. Order B still has no allocation.":current.visual}</p><span role="status" className="fde-view-status">{sceneState==="ready"?"Interactive 3D ready.":sceneState==="loading"?"Loading interactive 3D…":sceneState==="unavailable"?"3D unavailable. Still view active.":"Still view active."}</span><button type="button" className="fde-text-button" onClick={()=>setViewMode(requested?"still":"3d")}>{requested?"Use still view":"Load interactive 3D"}</button></figcaption>
       </figure>
       <div className="fde-stage-copy" aria-live="polite" aria-atomic="true">
         <p className="eyebrow">STEP {String(step+1).padStart(2,"0")} / {current.short}</p>
