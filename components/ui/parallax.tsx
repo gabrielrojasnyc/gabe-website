@@ -75,12 +75,8 @@ export function ParallaxLayer({
   })
 
   const y = useTransform(scrollYProgress, [0, 1], [100 * speed, -100 * speed])
-  const scaleValue = scale
-    ? useTransform(scrollYProgress, [0, 0.5, 1], [scale[0], 1, scale[1]])
-    : undefined
-  const opacityValue = opacity
-    ? useTransform(scrollYProgress, [0, 0.3, 0.7, 1], [opacity[0], 1, 1, opacity[1]])
-    : undefined
+  const scaleValue = useTransform(scrollYProgress, [0, 0.5, 1], [scale?.[0] ?? 1, 1, scale?.[1] ?? 1])
+  const opacityValue = useTransform(scrollYProgress, [0, 0.3, 0.7, 1], [opacity?.[0] ?? 1, 1, 1, opacity?.[1] ?? 1])
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>
@@ -92,8 +88,8 @@ export function ParallaxLayer({
       className={className}
       style={{
         y,
-        scale: scaleValue,
-        opacity: opacityValue,
+        scale: scale ? scaleValue : undefined,
+        opacity: opacity ? opacityValue : undefined,
       }}
     >
       {children}

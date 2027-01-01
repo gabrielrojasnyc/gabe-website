@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { ArrowUpRight, BarChart3, Search, Lightbulb, Scale } from "lucide-react"
 import Image from "next/image"
 import { motion, useInView, useReducedMotion } from "framer-motion"
