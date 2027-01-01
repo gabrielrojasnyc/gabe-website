@@ -19,7 +19,6 @@ export function TextScramble({
   characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%",
 }: TextScrambleProps) {
   const [displayText, setDisplayText] = useState(text)
-  const [isScrambling, setIsScrambling] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   const isInView = useInView(ref, { once: true, margin: "-50px" })
   const prefersReducedMotion = useReducedMotion()
@@ -29,14 +28,13 @@ export function TextScramble({
     if (!isInView || hasAnimated.current || prefersReducedMotion) return
     
     hasAnimated.current = true
-    setIsScrambling(true)
 
     const timeout = setTimeout(() => {
       let iteration = 0
       const totalIterations = text.length * 3
 
       const interval = setInterval(() => {
-        setDisplayText((prev) => {
+        setDisplayText(() => {
           return text
             .split("")
             .map((char, index) => {
@@ -60,7 +58,6 @@ export function TextScramble({
         if (iteration > totalIterations) {
           clearInterval(interval)
           setDisplayText(text)
-          setIsScrambling(false)
         }
       }, scrambleSpeed)
 
